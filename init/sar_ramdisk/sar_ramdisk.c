@@ -23,6 +23,30 @@ extern void clean_rootfs(void);
 extern void flush_delayed_fput(void);
 extern char* unpack_to_rootfs(char *buf, unsigned long len);
 
+bool android_sar_uses_stock_super __ro_after_init;
+
+static bool __init boot_has_stock_super(const struct boot_img_hdr_v1 *header)
+{
+	static const char option[] = "androidboot.super_partition=system";
+	const uint8_t *cmdline = header->cmdline;
+	size_t len = strnlen((const char *)cmdline, BOOT_ARGS_SIZE);
+	size_t i;
+
+	if (memcmp(header->magic, BOOT_MAGIC, BOOT_MAGIC_SIZE))
+		return false;
+
+	for (i = 0; i + sizeof(option) - 1 <= len; i++) {
+		size_t end = i + sizeof(option) - 1;
+
+		if ((!i || cmdline[i - 1] == ' ') &&
+		    (end == len || cmdline[end] == ' ') &&
+		    !memcmp(cmdline + i, option, sizeof(option) - 1))
+			return true;
+	}
+
+	return false;
+}
+
 int __init mount_sar_ramdisk(char* name) {
 	struct boot_img_hdr_v1 header;
 	unsigned int rd_offset;
@@ -66,6 +90,10 @@ int __init mount_sar_ramdisk(char* name) {
 
 	clean_rootfs();
 	res = !unpack_to_rootfs(buf, header.ramdisk_size);
+	if (res && boot_has_stock_super(&header)) {
+		android_sar_uses_stock_super = true;
+		pr_info("SAR_RD: exposing Retrofit metadata device system\n");
+	}
 	flush_delayed_fput();
 	load_default_modules();
 

@@ -16,6 +16,10 @@ enum {
 
 static char new_command_line[COMMAND_LINE_SIZE];
 
+#ifdef CONFIG_ANDROID_SAR_RAMDISK
+extern bool android_sar_uses_stock_super;
+#endif
+
 static int cmdline_proc_show(struct seq_file *m, void *v)
 {
 #ifdef CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG
@@ -23,6 +27,11 @@ static int cmdline_proc_show(struct seq_file *m, void *v)
 		seq_putc(m, '\n');
 		return 0;
 	}
+#endif
+#ifdef CONFIG_ANDROID_SAR_RAMDISK
+	/* Samsung SAR loads boot.img itself after the normal cmdline setup. */
+	if (android_sar_uses_stock_super)
+		seq_puts(m, "androidboot.super_partition=system ");
 #endif
 	seq_puts(m, new_command_line);
 	seq_putc(m, '\n');
