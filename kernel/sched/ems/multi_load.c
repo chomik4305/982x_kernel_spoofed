@@ -14,6 +14,21 @@
 #include "../sched.h"
 #include "ems.h"
 
+/*
+ * Clamp placement demand without changing utilization accounting.
+ * Keep the legacy schedtune demand estimate until uclamp is in use.
+ */
+static unsigned long ems_clamp_task_util(struct task_struct *p,
+					unsigned long util)
+{
+#ifdef CONFIG_UCLAMP_TASK
+	if (uclamp_is_used())
+		return clamp(util, uclamp_eff_value(p, UCLAMP_MIN),
+			     uclamp_eff_value(p, UCLAMP_MAX));
+#endif
+	return util;
+}
+
 extern long schedtune_margin(unsigned long capacity, unsigned long signal, long boost);
 
 static inline int get_sse(struct sched_entity *se)
@@ -38,11 +53,12 @@ unsigned long ml_task_runnable(struct task_struct *p)
 	unsigned long capacity;
 
 	if (boost == 0)
-		return runnable_avg;
+		return ems_clamp_task_util(p, runnable_avg);
 
 	capacity = capacity_orig_of_sse(task_cpu(p), p->sse);
 
-	return runnable_avg + schedtune_margin(capacity, runnable_avg, boost);
+	return ems_clamp_task_util(p, runnable_avg +
+			schedtune_margin(capacity, runnable_avg, boost));
 }
 
 /*
@@ -89,11 +105,12 @@ unsigned long ml_boosted_task_util(struct task_struct *p)
 	unsigned long capacity;
 
 	if (boost == 0)
-		return util;
+		return ems_clamp_task_util(p, util);
 
 	capacity = capacity_orig_of_sse(task_cpu(p), p->sse);
 
-	return util + schedtune_margin(capacity, util, boost);
+	return ems_clamp_task_util(p, util +
+			schedtune_margin(capacity, util, boost));
 }
 
 /*
