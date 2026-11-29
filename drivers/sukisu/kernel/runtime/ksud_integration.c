@@ -151,7 +151,7 @@ static void stop_execve_hook(void);
 
     #if defined(CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK) && defined(KSU_COMPAT_USE_STATIC_KEY)
         DEFINE_STATIC_KEY_TRUE(ksu_input_hook);
-        #define ksu_input_hook_inactive() (!static_branch_likely(!ksu_input_hook))
+        #define ksu_input_hook_inactive() (!static_branch_likely(&ksu_input_hook))
         static void vol_detector_exit();
 
         static inline void stop_input_hook(void)
